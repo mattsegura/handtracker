@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hand Tracking App</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0a0a0f;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            color: #fff;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #00d4ff, #7c3aed);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #888;
+            font-size: 1rem;
+        }
+
+        .main-container {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+            max-width: 1200px;
+        }
+
+        .video-container {
+            position: relative;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 212, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #webcam {
+            display: block;
+            transform: scaleX(-1);
+        }
+
+        #canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform: scaleX(-1);
+        }
+
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(10, 10, 15, 0.95);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+
+        .loading-overlay.hidden {
+            display: none;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid rgba(0, 212, 255, 0.2);
+            border-top-color: #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 1rem;
+            color: #888;
+        }
+
+        .sidebar {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            min-width: 280px;
+            max-width: 320px;
+        }
+
+        .info-card {
+            background: rgba(0, 212, 255, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(0, 212, 255, 0.1);
+        }
+
+        .info-card h3 {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #00d4ff;
+            margin-bottom: 8px;
+        }
+
+        .info-card .value {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .gesture-display {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .gesture-name {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+
+        .gesture-label {
+            font-size: 0.875rem;
+            color: #888;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .control-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 14px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .control-btn.primary {
+            background: linear-gradient(135deg, #00d4ff, #0099cc);
+            color: #000;
+        }
+
+        .control-btn.primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(0, 212, 255, 0.3);
+        }
+
+        .control-btn.secondary {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .control-btn.secondary:hover {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .control-btn.active {
+            background: linear-gradient(135deg, #7c3aed, #5b21b6);
+            color: #fff;
+        }
+
+        .landmarks-list {
+            margin-top: 20px;
+        }
+
+        .landmark-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .landmark-item:last-child {
+            border-bottom: none;
+        }
+
+        .landmark-name {
+            font-size: 0.875rem;
+            color: #aaa;
+        }
+
+        .landmark-coords {
+            font-family: 'SF Mono', Monaco, monospace;
+            font-size: 0.75rem;
+            color: #00d4ff;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .status-badge.active {
+            background: rgba(34, 197, 94, 0.15);
+            color: #22c55e;
+        }
+
+        .status-badge.inactive {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .instructions {
+            margin-top: 20px;
+            padding: 16px;
+            background: rgba(124, 58, 237, 0.05);
+            border-radius: 10px;
+            border: 1px solid rgba(124, 58, 237, 0.1);
+        }
+
+        .instructions h4 {
+            font-size: 0.8rem;
+            color: #a78bfa;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .instructions ul {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .instructions li {
+            font-size: 0.85rem;
+            color: #888;
+            padding-left: 16px;
+            position: relative;
+        }
+
+        .instructions li::before {
+            content: '→';
+            position: absolute;
+            left: 0;
+            color: #7c3aed;
+        }
+
+        .fps-counter {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-family: 'SF Mono', Monaco, monospace;
+            color: #00d4ff;
+        }
+
+        @media (max-width: 768px) {
+            .main-container {
+                flex-direction: column;
+                align-items: center;
+            }
+
+            .sidebar {
+                width: 100%;
+                max-width: 480px;
+            }
+
+            .header h1 {
+                font-size: 1.75rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Hand Tracking</h1>
+        <p>Real-time hand landmark detection powered by MediaPipe</p>
+    </div>
+
+    <div class="main-container">
+        <div class="video-container">
+            <video id="webcam" playsinline autoplay muted></video>
+            <canvas id="canvas" width="640" height="480"></canvas>
+            <div class="loading-overlay" id="loadingOverlay">
+                <div class="spinner"></div>
+                <div class="loading-text">Initializing hand tracking...</div>
+            </div>
+            <div class="fps-counter" id="fpsCounter">FPS: --</div>
+        </div>
+
+        <div class="sidebar">
+            <div class="info-card">
+                <h3>Status</h3>
+                <span class="status-badge active" id="trackingStatus">
+                    <span class="status-dot"></span>
+                    <span>Ready</span>
+                </span>
+            </div>
+
+            <div class="info-card gesture-display">
+                <h3>Detected Gesture</h3>
+                <div class="gesture-name" id="gestureName">--</div>
+                <div class="gesture-label">Show your hand to camera</div>
+            </div>
+
+            <div class="controls">
+                <button class="control-btn primary" id="toggleTracking">
+                    <span>⏸</span> Pause Tracking
+                </button>
+                <button class="control-btn secondary" id="toggleLandmarks">
+                    <span>◯</span> Toggle Landmarks
+                </button>
+                <button class="control-btn secondary" id="toggleConnections">
+                    <span>━</span> Toggle Connections
+                </button>
+                <button class="control-btn secondary" id="mirrorMode">
+                    <span>↔</span> Mirror Mode: ON
+                </button>
+            </div>
+
+            <div class="landmarks-list" id="landmarksList" style="display: none;">
+                <div class="info-card">
+                    <h3>Hand Position</h3>
+                    <div class="landmark-item">
+                        <span class="landmark-name">Wrist</span>
+                        <span class="landmark-coords" id="wristCoords">--</span>
+                    </div>
+                    <div class="landmark-item">
+                        <span class="landmark-name">Thumb Tip</span>
+                        <span class="landmark-coords" id="thumbCoords">--</span>
+                    </div>
+                    <div class="landmark-item">
+                        <span class="landmark-name">Index Tip</span>
+                        <span class="landmark-coords" id="indexCoords">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="instructions">
+                <h4>Quick Tips</h4>
+                <ul>
+                    <li>Ensure good lighting</li>
+                    <li>Keep hand visible in frame</li>
+                    <li>Hold still for better detection</li>
+                    <li>Try different gestures</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
